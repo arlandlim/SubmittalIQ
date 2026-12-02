@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SubmittalIQ — Contract Navigator</title>
+<meta name="description" content="Ask your contract documents. Find the exact clause, page and wording to support submittal review responses.">
+<meta name="theme-color" content="#121212">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SubmittalIQ">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-mtab="ask">
+
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span><span>Submittal<b>IQ</b></span></div>
+  <div class="menu-wrap">
+    <button class="ws-btn" id="wsBtn" aria-haspopup="true" aria-expanded="false"><span class="ws" id="wsName">My Workspace</span><span class="ws" aria-hidden="true">›</span><span class="proj" id="projName">…</span><span aria-hidden="true">▾</span></button>
+    <div class="menu hidden scroll" id="wsMenu" role="menu" style="left:0;top:44px"></div>
+  </div>
+  <span class="top-stats" id="stats"></span>
+  <div class="top-actions">
+    <button class="btn" id="uploadBtn" title="Add documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="hide-m">Add documents</span></button>
+    <button class="btn hidden" id="installBtn" title="Install as an app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span class="hide-m">Install</span></button>
+    <button class="btn icon" id="themeBtn" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <button class="btn icon" id="settingsBtn" aria-label="Settings and AI connections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="btn icon" id="helpBtn" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button>
+  </div>
+  <input type="file" id="fileInput" multiple accept=".pdf,.docx,.xlsx,.xls,.xlsm,.csv,.pptx,.txt,.md" class="hidden">
+</header>
+
+<section class="askbar" aria-label="Ask the contract">
+  <form class="askrow" id="askForm">
+    <svg class="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <label class="hidden" for="q">Ask the contract</label>
+    <input id="q" autocomplete="off" placeholder="Ask the contract — e.g. Who approves O&amp;M manuals? or type a clause no. like 4.4.3">
+    <label class="hidden" for="modelSel">AI model</label>
+    <select id="modelSel" title="Which AI answers"></select>
+    <button class="btn primary" type="submit" id="askBtn">Ask</button>
+  </form>
+  <div class="optrow" id="optrow">
+    <div class="menu-wrap">
+      <button class="chip" id="scopeBtn" type="button" aria-haspopup="true">Scope: All documents ▾</button>
+      <div class="menu hidden scroll" id="scopeMenu" style="left:0;top:38px"></div>
+    </div>
+    <label class="hidden" for="toneSel">Tone</label>
+    <select id="toneSel" title="Tone of the answer"></select>
+    <label class="hidden" for="outSel">Output</label>
+    <select id="outSel" title="Type of answer"></select>
+    <label class="hidden" for="lenSel">Length</label>
+    <select id="lenSel" title="Length"></select>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="small muted">Include</span>
+    <button class="chip" type="button" data-inc="clauses">Clause refs</button>
+    <button class="chip" type="button" data-inc="pages">Page nos.</button>
+    <button class="chip" type="button" data-inc="quotes">Direct quotes</button>
+    <button class="chip" type="button" data-inc="references">References list</button>
+    <button class="chip" type="button" data-inc="related">Related clauses</button>
+    <button class="chip" type="button" data-inc="risks">Risk flags</button>
+  </div>
+</section>
+
+<div class="layout">
+  <nav class="pane" id="paneTree" aria-label="Contract structure">
+    <div class="label">Contract structure</div>
+    <label class="hidden" for="treeFilter">Filter clauses</label>
+    <input class="input" id="treeFilter" placeholder="Filter clauses…">
+    <div class="tree" id="tree"></div>
+    <button class="dropzone" id="dropzone" type="button"><b>Drag &amp; drop files here</b>PDF · Word · Excel · PowerPoint · text — several at once</button>
+    <div>
+      <div class="label" style="margin-bottom:6px">Defined terms</div>
+      <div class="terms" id="terms"></div>
+    </div>
+  </nav>
+
+  <main class="pane" id="paneMain">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-view="answer" aria-selected="true">Answer</button>
+      <button class="tab" role="tab" data-view="clause" aria-selected="false">Clause viewer</button>
+      <button class="tab" role="tab" data-view="library" aria-selected="false">Clause library <span class="count" id="libCount">0</span></button>
+      <button class="tab" role="tab" data-view="history" aria-selected="false">History</button>
+    </div>
+    <section id="viewAnswer"></section>
+    <section id="viewClause" class="hidden"></section>
+    <section id="viewLibrary" class="hidden"></section>
+    <section id="viewHistory" class="hidden"></section>
+  </main>
+
+  <aside class="pane" id="paneSide" aria-label="Related clauses">
+    <div class="label">Related clauses</div>
+    <div class="list" id="related"><div class="muted small">Open a clause or ask a question to see cross-references, amendments and related clauses.</div></div>
+    <div class="label" style="margin-top:6px">Order of precedence</div>
+    <ol class="prec" id="prec"></ol>
+    <button class="btn ghost small" id="precReset" type="button">Reset order</button>
+  </aside>
+</div>
+
+<nav class="mtabs" role="tablist" aria-label="Sections">
+  <button data-m="tree" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Contract</button>
+  <button data-m="ask" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Ask</button>
+  <button data-m="clause" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Clause</button>
+  <button data-m="side" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Related</button>
+  <button data-m="saved" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Saved</button>
+</nav>
+
+<!-- Settings -->
+<dialog id="dlgSettings" aria-labelledby="setTitle">
+  <div class="dlg-h"><h3 id="setTitle">Settings &amp; AI connections</h3><button class="btn icon" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b" id="setBody"></div>
+  <div class="dlg-f"><button class="btn" data-close>Close</button><button class="btn primary" id="setSave">Save</button></div>
+</dialog>
+
+<!-- Import review -->
+<dialog id="dlgImport" aria-labelledby="impTitle">
+  <div class="dlg-h"><h3 id="impTitle">Check imported documents</h3><button class="btn icon" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b"><div class="note">Confirm each document's type and short name. The short name is used in references, e.g. <b>PC 4.4.3</b> or <b>Spec 23 64 26 §1.6</b>.</div><div id="impBody"></div></div>
+  <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="impSave">Add to project</button></div>
+</dialog>
+
+<!-- Copy-paste mode -->
+<dialog id="dlgPaste" aria-labelledby="pasteTitle">
+  <div class="dlg-h"><h3 id="pasteTitle">Copy-paste mode</h3><button class="btn icon" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b">
+    <div class="note">Use any AI website with your own account (free or paid) — no API key needed. 1) Copy the prompt and open the website. 2) Paste and send it there. 3) Copy the AI's reply and paste it below. SubmittalIQ will check every reference against your documents.</div>
+    <label class="field"><span class="small muted">Prompt (includes the matching contract excerpts)</span><textarea class="input" id="pastePrompt" readonly style="min-height:160px"></textarea></label>
+    <div class="actions"><button class="btn primary" id="pasteCopy">Copy prompt &amp; open website</button><span class="small muted" id="pasteSite"></span></div>
+    <label class="field"><span class="small muted">Paste the AI's reply here</span><textarea class="input" id="pasteReply" style="min-height:160px"></textarea></label>
+  </div>
+  <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pasteDone">Check &amp; show answer</button></div>
+</dialog>
+
+<!-- Help -->
+<dialog id="dlgHelp" aria-labelledby="helpTitle">
+  <div class="dlg-h"><h3 id="helpTitle">How to use SubmittalIQ</h3><button class="btn icon" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b help" id="helpBody"></div>
+  <div class="dlg-f"><button class="btn primary" data-close>Got it</button></div>
+</dialog>
+
+<div id="dropOverlay" class="hidden"><div>Drop files to add them to this project</div></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="js/db.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/search.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/export.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

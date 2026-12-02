@@ -1,0 +1,53 @@
+# SubmittalIQ v1.0 — Contract Navigator
+
+Ask your contract documents a question and get the exact clause, page and wording to support your submittal review responses. Works in a web browser, as an installed Windows desktop app, and on your phone. No admin rights are needed.
+
+## What's inside
+
+| Folder or file | What it is |
+|---|---|
+| `index.html` | The app. Double-click it to run on this PC straight away (offline). |
+| `css/`, `js/` | App design and logic |
+| `lib/` | Built-in readers for PDF, Word, Excel and PowerPoint, plus the export tools |
+| `icons/`, `manifest.webmanifest`, `sw.js` | Lets the app install on PC and phone and work offline |
+
+## Option 1: Try it now on this PC
+Unzip the folder and double-click **index.html**. It opens in your browser with **Sample Project – My Project** already loaded.
+
+## Option 2: Put it online (web, desktop app and phone), recommended
+Use your existing GitHub account, the same way as ExamForge.
+
+1. On github.com, click **+ → New repository**. Name it `SubmittalIQ`, set it to **Public**, and click **Create repository**.
+2. Click **uploading an existing file**. Drag in **everything inside** the unzipped `SubmittalIQ` folder: the folders `css`, `js`, `lib`, `icons` and the files `index.html`, `manifest.webmanifest`, `sw.js`, `README.md`. Click **Commit changes**.
+3. Go to **Settings → Pages**. Under *Branch*, choose **main** and **/(root)**, then click **Save**.
+4. After about 1–2 minutes your app is live at `https://YOUR-USERNAME.github.io/SubmittalIQ/`
+
+Only the app code is public. Your documents, projects, answers and API keys stay on each device and are never uploaded to GitHub.
+
+### Install it
+- **Windows PC:** open the address in **Edge or Chrome**, then click **Install** in the app's top bar (or the ⊕ icon in the address bar). It then opens from the Start menu like a normal program and works offline.
+- **Android:** open the address in Chrome → ⋮ → **Install app / Add to Home screen**.
+- **iPhone:** open the address in Safari → Share → **Add to Home Screen**.
+
+### Updating later
+Upload the changed files to the same repository. If you edit `sw.js`, change the `VERSION` line (e.g. `siq-v1.0.1`). Every installed copy then shows **"A new version is ready → Update now"** automatically.
+
+## Connecting AI
+Open **Settings (⚙)**. You have three choices:
+
+1. **API keys:** Claude, ChatGPT (OpenAI), Gemini, DeepSeek, Perplexity, or a local server (Ollama / LM Studio). Paste a key and click **Load model list** to pick a current model, then click **Test**.
+   - Get keys at console.anthropic.com · platform.openai.com · aistudio.google.com (has a free tier) · platform.deepseek.com · perplexity.ai/settings/api
+   - A ChatGPT Plus or Claude Pro subscription does **not** include an API key. API use is billed separately by each provider.
+2. **Copy-paste mode** (no key): pick e.g. *Copilot* or *ChatGPT (website)* in the model menu. The app copies a ready prompt containing the matching clauses. You paste the AI's reply back, and every reference is checked against your documents.
+3. **Search only:** no AI at all. Shows the best-matching clauses. Works fully offline.
+
+Choose **Compare** in the model menu to run the same question on several AIs and see which clauses they all cite.
+
+## Moving your data between devices
+Each device keeps its own data. Use the workspace menu (top left) → **Export backup** → copy the file to the other device → **Import backup**. API keys are not included in backups.
+
+## Good to know
+- Scanned PDFs have no text layer. Run OCR first (e.g. in your PDF tool) so they can be searched.
+- Old `.doc` / `.ppt` files: save them as `.docx` / `.pptx` or PDF first.
+- The app runs locally from `index.html` and also from the web address. These keep **separate** data, so pick one as your main copy (or move data with a backup).
+- PDF export uses standard fonts. For Arabic text, export to Word instead.
