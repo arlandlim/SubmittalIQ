@@ -21,6 +21,10 @@
     <button class="ws-btn" id="wsBtn" aria-haspopup="true" aria-expanded="false"><span class="ws" id="wsName">My Workspace</span><span class="ws" aria-hidden="true">›</span><span class="proj" id="projName">…</span><span aria-hidden="true">▾</span></button>
     <div class="menu hidden scroll" id="wsMenu" role="menu" style="left:0;top:44px"></div>
   </div>
+  <div class="modes" role="tablist" aria-label="Mode">
+    <button data-mode="ask" role="tab" aria-selected="true">Ask the contract</button>
+    <button data-mode="review" role="tab" aria-selected="false">Review a submittal</button>
+  </div>
   <span class="top-stats" id="stats"></span>
   <div class="top-actions">
     <button class="btn" id="uploadBtn" title="Add documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="hide-m">Add documents</span></button>
@@ -98,6 +102,12 @@
   </aside>
 </div>
 
+<div id="reviewApp" class="rv">
+  <aside class="rv-side" id="rvSide"></aside>
+  <main class="rv-main" id="rvMain"></main>
+  <aside class="rv-right" id="rvRight"></aside>
+</div>
+
 <nav class="mtabs" role="tablist" aria-label="Sections">
   <button data-m="tree" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Contract</button>
   <button data-m="ask" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Ask</button>
@@ -139,6 +149,13 @@
   <div class="dlg-f"><button class="btn primary" data-close>Got it</button></div>
 </dialog>
 
+<!-- Clause reader / reference picker for reviews -->
+<dialog id="dlgReviewClause" aria-labelledby="rcTitle">
+  <div class="dlg-h"><h3 id="rcTitle">Clause</h3><button class="btn icon" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b" id="rcBody"></div>
+  <div class="dlg-f"><button class="btn primary" data-close>Close</button></div>
+</dialog>
+
 <div id="dropOverlay" class="hidden"><div>Drop files to add them to this project</div></div>
 <div id="toasts" aria-live="polite"></div>
 
@@ -148,6 +165,7 @@
 <script src="js/ai.js"></script>
 <script src="js/export.js"></script>
 <script src="js/sample.js"></script>
+<script src="js/review.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

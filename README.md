@@ -1,13 +1,22 @@
-# SubmittalIQ v1.0 — Contract Navigator
+# SubmittalIQ v1.1 — Contract Navigator + Submittal Review
 
 Ask your contract documents a question and get the exact clause, page and wording to support your submittal review responses. Works in a web browser, as an installed Windows desktop app, and on your phone. No admin rights are needed.
+
+## New in v1.1: Review a submittal
+Switch to **Review a submittal** at the top of the app for a 4-step guided review:
+1. **Upload documents.** Add the submittal and tick the contract documents to check it against.
+2. **Review setup.** Choose submittal type, discipline, tone, the AI that reviews, and optionally a second AI to cross-check.
+3. **AI findings.** Draft comments, each with its contract reference, page and severity. Edit, reorder, drop or add comments, then pick the approval code (A/B/C/D).
+4. **Comment sheet & export.** Export to an Excel comment sheet, a Word response letter, a PDF review report or PowerPoint summary slides, or copy everything.
+
+Without an AI, the **Keyword check** works offline and flags requirement wording it can't find in the submittal. The sample project includes a sample submittal (SUB-MEP-001) to try it on. You can change the code descriptions and your reviewer name in ⚙ Settings.
 
 ## What's inside
 
 | Folder or file | What it is |
 |---|---|
 | `index.html` | The app. Double-click it to run on this PC straight away (offline). |
-| `css/`, `js/` | App design and logic |
+| `css/`, `js/` | App design and logic (`js/review.js` is the submittal review) |
 | `lib/` | Built-in readers for PDF, Word, Excel and PowerPoint, plus the export tools |
 | `icons/`, `manifest.webmanifest`, `sw.js` | Lets the app install on PC and phone and work offline |
 
