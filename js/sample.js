@@ -92,6 +92,29 @@ A. Include a preventive maintenance schedule listing each task, its frequency an
 B. Include a list of spare parts with part numbers and the name and contact details of the local supplier.`
   ];
 
+
+  const SUB = [
+`SUBMITTAL SUB-MEP-001 REV 0 (SAMPLE)
+OPERATION AND MAINTENANCE MANUAL - WATER-COOLED CHILLERS CH-01 TO CH-04
+Contractor: Sample Contractor Co.
+1 Introduction
+This manual covers the four water-cooled chillers CH-01 to CH-04 installed in the basement plant room. It is submitted as a single PDF file.
+2 Equipment Data
+Each chiller has a rated cooling capacity of 1,250 kW. Refrigerant type R-134a, factory charge 410 kg per unit. Sound pressure level 82 dB(A) at 1 m.`,
+`3 Start-up Procedure
+3.1 Confirm chilled water and condenser water flow is established and the flow switches are proven.
+3.2 Energise the control panel and allow the oil heater to run for 12 hours before starting the compressor.
+3.3 Start the chiller from the control panel and record operating pressures and temperatures on the start-up log.
+4 Control Sequence
+Lead and lag chillers rotate weekly based on run hours. On a fault, the standby chiller starts automatically and an alarm is sent to the BMS.`,
+`5 Wiring Diagrams
+Typical wiring diagrams for the chiller series are included as manufacturer catalogue sheets, Figures 5-1 to 5-6.
+6 Spare Parts
+A recommended spare parts list with part numbers is attached, together with the contact details of the local supplier.
+7 Warranty
+The manufacturer provides a warranty of two years for the complete unit from the date of commissioning.`
+  ];
+
   function pagesOf(arr, startPage) { return arr.map((t, i) => ({ page: (startPage || 1) + i, text: t })); }
 
   window.SampleProject = {
@@ -100,7 +123,8 @@ B. Include a list of spare parts with part numbers and the name and contact deta
       { name: 'Sample General Conditions.pdf', type: 'General Conditions', short: 'GC', pages: pagesOf(GC, 1) },
       { name: 'Sample Particular Conditions.pdf', type: 'Particular Conditions', short: 'PC', pages: pagesOf(PC, 1) },
       { name: 'Sample Spec 23 64 26 Chillers.docx', type: 'Specification', short: 'Spec 23 64 26', pages: pagesOf(SPEC_CH, 12) },
-      { name: 'Sample Spec 01 78 23 O&M Data.pdf', type: 'Specification', short: 'Spec 01 78 23', pages: pagesOf(SPEC_OM, 4) }
+      { name: 'Sample Spec 01 78 23 O&M Data.pdf', type: 'Specification', short: 'Spec 01 78 23', pages: pagesOf(SPEC_OM, 4) },
+      { name: 'SUB-MEP-001 Chiller O&M Manual (sample submittal).pdf', type: 'Submittal', short: 'SUB-MEP-001', pages: pagesOf(SUB, 1), submittal: { ref: 'SUB-MEP-001', title: 'Chiller O&M Manual', rev: '0', type: 'O&M manual', discipline: 'MEP — HVAC', contractor: 'Sample Contractor Co.' } }
     ],
     questions: [
       'Who reviews the O&M manuals, and can Taking-Over happen before they are submitted?',

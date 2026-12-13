@@ -1,8 +1,8 @@
 /* SubmittalIQ — local storage (IndexedDB). Everything stays on this device. */
 (function () {
   const DB_NAME = 'submittaliq';
-  const DB_VER = 1;
-  const STORES = ['projects', 'docs', 'library', 'history'];
+  const DB_VER = 2;
+  const STORES = ['projects', 'docs', 'library', 'history', 'reviews'];
   let dbp = null;
 
   function open() {
@@ -50,7 +50,7 @@
       return tx(store, 'readonly', (os) => reqP(os.index('projectId').getAll(projectId)));
     },
     async deleteProject(projectId) {
-      for (const s of ['docs', 'library', 'history']) {
+      for (const s of ['docs', 'library', 'history', 'reviews']) {
         const items = await DB.byProject(s, projectId);
         for (const it of items) await DB.del(s, it.id);
       }
@@ -83,6 +83,8 @@
         output: 'Direct answer',
         include: { clauses: true, pages: true, quotes: true, references: false, related: true, risks: false },
         model: 'search',
+        reviewer: '',
+        codes: { A: 'Approved', B: 'Approved as noted', C: 'Revise & resubmit', D: 'Rejected' },
         compareModels: [],
         maxExcerpts: 12,
         providers: {

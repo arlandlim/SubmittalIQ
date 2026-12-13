@@ -1,6 +1,6 @@
 /* SubmittalIQ — Contract Navigator app (Option H). */
 (function () {
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,6 +68,7 @@
       const doc = { id: DB.uid('doc'), projectId: p.id, name: sd.name, type: sd.type, short: sd.short, fileType: 'sample', pageCount: sd.pages.length, added: Date.now() };
       doc.clauses = Parse.segment(sd.pages, doc);
       doc.terms = Parse.findTerms(doc.clauses);
+      if (sd.type === 'Submittal') { p.scopeExcluded.push(doc.id); await DB.put('projects', p); }
       await DB.put('docs', doc);
     }
     return p;
@@ -76,6 +77,17 @@
   async function loadProjects() {
     S.projects = (await DB.all('projects')).sort((a, b) => a.created - b.created);
     if (!S.projects.length) { S.projects = [await createSampleProject()]; }
+    for (const p of S.projects.filter((x) => x.sample && !x.hasSampleSubmittal)) {
+      const sd = SampleProject.docs.find((d) => d.type === 'Submittal');
+      const docs = await DB.byProject('docs', p.id);
+      if (sd && !docs.some((d) => d.type === 'Submittal')) {
+        const doc = { id: DB.uid('doc'), projectId: p.id, name: sd.name, type: sd.type, short: sd.short, fileType: 'sample', pageCount: sd.pages.length, added: Date.now() };
+        doc.clauses = Parse.segment(sd.pages, doc); doc.terms = {};
+        await DB.put('docs', doc);
+        p.scopeExcluded = (p.scopeExcluded || []).concat(doc.id);
+      }
+      p.hasSampleSubmittal = true; await DB.put('projects', p);
+    }
     let id = S.settings.currentProjectId;
     if (!S.projects.find((p) => p.id === id)) id = S.projects[0].id;
     await loadProject(id);
@@ -96,6 +108,7 @@
     S.current = null; S.answer = null;
     renderHeader(); renderScope(); renderTree(); renderTerms(); renderPrec(); renderRelated(null);
     renderWelcome(); renderLibrary(); renderHistory(); renderClause();
+    if (window.Review) await Review.onProject();
   }
 
   function precRank(type) {
@@ -557,15 +570,16 @@
   }
 
   /* ---------------- importing documents ---------------- */
-  async function processFiles(files) {
+  async function processFiles(files, opts) {
     files = Array.from(files || []); if (!files.length) return;
+    S.importOpts = opts || null;
     const t = toast('Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…', { sticky: true });
     S.pendingImport = [];
     for (const f of files) {
       t.firstChild.textContent = 'Reading ' + f.name + '…';
       try {
         const res = await Parse.extract(f, (p) => { t.firstChild.textContent = 'Reading ' + f.name + ' — ' + Math.round(p * 100) + '%'; });
-        const type = Parse.guessType(f.name);
+        const type = (S.importOpts && S.importOpts.type) || Parse.guessType(f.name);
         const doc = { id: DB.uid('doc'), projectId: S.project.id, name: f.name, type, short: Parse.shortName(type, f.name), fileType: res.fileType, pageCount: res.pages.length, added: Date.now() };
         doc.clauses = Parse.segment(res.pages, doc);
         doc.terms = Parse.findTerms(doc.clauses);
@@ -606,9 +620,12 @@
       }
       toast(rows.length + ' document' + (rows.length > 1 ? 's' : '') + ' added to ' + S.project.name + '.');
     }
-    S.pendingImport = [];
+    const added = editId ? [] : rows.map((r) => S.pendingImport[parseInt(r.dataset.i, 10)]).filter(Boolean).map((d) => d.id);
+    const after = S.importOpts && S.importOpts.after;
+    S.pendingImport = []; S.importOpts = null;
     closeDialog($('#dlgImport'));
     await loadProject(S.project.id);
+    if (after) after(added);
   }
   function stripClause(c) { const o = Object.assign({}, c); delete o.xrefs; return o; }
 
@@ -617,6 +634,8 @@
     const s = S.settings; const conf = AI.configured(s);
     let h = '<div class="note"><b>Privacy:</b> your documents are read and indexed on this device. When you ask an AI, only the matching clause extracts and your question are sent to the provider you choose. API keys are stored only in this browser on this device.</div>';
     h += '<label class="field"><span class="small muted">Workspace name</span><input class="input" id="setWs" value="' + esc(s.workspaceName) + '"></label>';
+    h += '<div class="label">Submittal review</div><label class="field"><span class="small muted">Reviewer name (shown on comment sheets)</span><input class="input" id="setReviewer" value="' + esc(s.reviewer || '') + '" placeholder="Your name"></label>';
+    h += '<div class="prov">' + ['A', 'B', 'C', 'D'].map((k) => '<label>Code ' + k + '<input class="input" data-code="' + k + '" value="' + esc((s.codes || {})[k] || '') + '"></label>').join('') + '</div>';
     h += '<div class="label">AI connections (API keys)</div>';
     h += '<div class="note">A subscription such as ChatGPT Plus or Claude Pro does not include an API key — keys are created separately on each provider\'s developer site (pay-as-you-go; Gemini has a free tier). Without a key, use the <b>copy-paste</b> options in the model menu with your normal account.</div>';
     Object.keys(AI.PROVIDERS).forEach((k) => {
@@ -636,6 +655,8 @@
     const s = S.settings;
     s.workspaceName = $('#setWs').value.trim() || 'My Workspace';
     s.maxExcerpts = parseInt($('#setMax').value, 10);
+    s.reviewer = $('#setReviewer').value.trim();
+    $$('#setBody [data-code]').forEach((i) => { s.codes[i.dataset.code] = i.value.trim() || s.codes[i.dataset.code]; });
     $$('#setBody .prov').forEach((box) => {
       const k = box.dataset.prov; const p = s.providers[k];
       $$('[data-f]', box).forEach((inp) => { p[inp.dataset.f] = inp.type === 'checkbox' ? inp.checked : inp.value.trim(); });
@@ -662,6 +683,8 @@
       const d = t.dataset;
 
       if (d.close !== undefined) { closeDialog(t.closest('dialog')); return; }
+      if (d.mode) { setMode(d.mode); return; }
+      if (window.Review && (t.closest('#reviewApp') || t.closest('#dlgReviewClause'))) { if (await Review.click(e, t)) return; }
       if (t.id === 'wsBtn') { renderWsMenu(); const m = $('#wsMenu'); closeMenus(m); m.classList.toggle('hidden'); return; }
       if (d.proj) { closeMenus(); await loadProject(d.proj); return; }
       if (t.closest('#wsMenu') && d.act) { closeMenus(); await wsAction(d.act); return; }
@@ -776,6 +799,7 @@
       if (t.id === 'outSel') { S.settings.output = t.value; saveSettings(); }
       if (t.id === 'lenSel') { S.settings.length = t.value; saveSettings(); }
       if (t.id === 'fileInput') { await processFiles(t.files); t.value = ''; }
+      if (window.Review && t.closest('#reviewApp')) Review.change(e, t);
     });
 
     document.addEventListener('toggle', (e) => {
@@ -796,6 +820,15 @@
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installEvt = e; $('#installBtn').classList.remove('hidden'); });
     window.matchMedia('(max-width: 900px)').addEventListener('change', () => { if (!isMobile()) document.body.dataset.mtab = 'ask'; });
   }
+
+  function setMode(mode) {
+    document.body.dataset.mode = mode;
+    $$('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+    S.settings.mode = mode; saveSettings();
+    if (mode === 'review' && window.Review) Review.show();
+    window.scrollTo(0, 0);
+  }
+  function askInContract(q) { setMode('ask'); setMTab('ask'); ask(q); }
 
   function renderWelcomeIfIdle() { if (!S.answer && !$('#viewAnswer .result')) renderWelcome(); }
   function applyTheme() {
@@ -825,8 +858,10 @@
     try { await loadProjects(); } catch (e) {
       $('#viewAnswer').innerHTML = '<div class="card"><b>Could not open local storage.</b><div class="muted">' + esc(e.message) + ' — if you opened the file directly, try Edge/Chrome, or use the web address.</div></div>';
     }
+    if (S.settings.mode === 'review') setMode('review');
     registerSW();
   }
+  window.SIQApp = { S, esc, toast, docOf, num, refLabel, fullRef, openDialog, closeDialog, isMobile, processFiles, saveSettings, askInContract, setMode, renderModelOptions: () => $('#modelSel').innerHTML, version: APP_VERSION };
   init();
   window.SIQ = S;
 })();
