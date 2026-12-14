@@ -54,8 +54,41 @@
     return TYPE_SHORT[type] || 'DOC';
   }
 
+  /* ---------- OCR for scanned pages and photos (runs on this device) ---------- */
+  let ocrWorker = null; let ocrLangs = '';
+  function ocrSetting() { try { return (window.Settings && window.Settings.load().ocr) || 'eng+ara'; } catch (e) { return 'eng+ara'; } }
+  function ocrAvailable() { return !isFile && ocrSetting() !== 'off' && typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined'; }
+  async function getOcr(onStatus) {
+    const langs = ocrSetting();
+    if (ocrWorker && ocrLangs === langs) return ocrWorker;
+    if (ocrWorker) { try { await ocrWorker.terminate(); } catch (e) { /* ignore */ } ocrWorker = null; }
+    await loadScript('lib/ocr/tesseract.min.js');
+    const base = new URL('lib/ocr/', location.href).href;
+    if (onStatus) onStatus('Preparing text recognition (first time takes a little longer)…');
+    ocrWorker = await window.Tesseract.createWorker(langs.split('+'), 1, {
+      workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', gzip: true
+    });
+    ocrLangs = langs;
+    return ocrWorker;
+  }
+  async function ocrImage(source, onStatus) {
+    const w = await getOcr(onStatus);
+    const res = await w.recognize(source);
+    return ((res && res.data && res.data.text) || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  async function renderPdfPage(page) {
+    const vp0 = page.getViewport({ scale: 1 });
+    const scale = Math.min(2.5, 2000 / Math.max(vp0.width, vp0.height));
+    const vp = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    return canvas;
+  }
+
   /* ---------- text extraction: returns [{page, text}] ---------- */
-  async function extractPdf(buf, onProgress) {
+  async function extractPdf(buf, onProgress, onStatus) {
     const pdfjs = await ensurePdf();
     const pdf = await pdfjs.getDocument({ data: buf }).promise;
     const pages = [];
@@ -71,10 +104,27 @@
         if (it.hasEOL) { lines.push(line); line = ''; lastY = null; }
       });
       if (line) lines.push(line);
-      pages.push({ page: i, text: lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') });
+      const text = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+      const entry = { page: i, text };
+      // A page with (almost) no text layer is a scan: read it with OCR.
+      if (text.replace(/\s/g, '').length < 40 && ocrAvailable()) {
+        try {
+          if (onStatus) onStatus('Recognising text on scanned page ' + i + ' of ' + pdf.numPages + '…');
+          const t = await ocrImage(await renderPdfPage(page), onStatus);
+          if (t.replace(/\s/g, '').length > text.replace(/\s/g, '').length) { entry.text = t; entry.ocr = true; }
+        } catch (e) { entry.ocrError = e.message || String(e); }
+      }
+      pages.push(entry);
       if (onProgress) onProgress(i / pdf.numPages);
     }
     return pages;
+  }
+
+  async function extractImage(file, onStatus) {
+    if (!ocrAvailable()) throw new Error(isFile ? 'Reading photos needs the web or installed version of SubmittalIQ (not the double-clicked file).' : 'Text recognition is turned off in Settings.');
+    if (onStatus) onStatus('Recognising text in ' + file.name + '…');
+    const t = await ocrImage(file, onStatus);
+    return [{ page: 1, text: t, ocr: true }];
   }
 
   async function extractDocx(buf) {
@@ -123,12 +173,13 @@
     return pages;
   }
 
-  async function extract(file, onProgress) {
+  async function extract(file, onProgress, onStatus) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'].includes(ext)) return { fileType: 'image', pages: await extractImage(file, onStatus) };
     if (ext === 'txt' || ext === 'md') return { fileType: ext, pages: splitPseudoPages(await file.text()) };
     if (ext === 'csv') return { fileType: 'csv', pages: [{ page: 1, text: await file.text() }] };
     const buf = await file.arrayBuffer();
-    if (ext === 'pdf') return { fileType: 'pdf', pages: await extractPdf(buf, onProgress) };
+    if (ext === 'pdf') return { fileType: 'pdf', pages: await extractPdf(buf, onProgress, onStatus) };
     if (ext === 'docx') return { fileType: 'docx', pages: await extractDocx(buf) };
     if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm') return { fileType: ext, pages: await extractXlsx(buf) };
     if (ext === 'pptx') return { fileType: 'pptx', pages: await extractPptx(buf) };
@@ -159,7 +210,15 @@
 
     function start(ref, title, page, level) {
       if (cur) clauses.push(cur);
-      cur = { ref, title: (title || '').replace(/\s+/g, ' ').trim(), page, pageEnd: page, level, lines: [] };
+      let t = (title || '').replace(/\s+/g, ' ').trim();
+      cur = { ref, title: t, page, pageEnd: page, level, lines: [] };
+      // A numbered paragraph in a letter ("1. We attach the list…") is content, not a heading:
+      // keep the full sentence in the text and use its first words as the title.
+      const words = t.split(' ');
+      if (words.length > 8 || /[.;:]$/.test(t) || /^(we|please|the|this|kindly|it|you|our|all|no|a|an)\b/i.test(t)) {
+        cur.lines.push(t);
+        cur.title = words.length > 8 ? words.slice(0, 8).join(' ') + '…' : t.replace(/[.;:]$/, '');
+      }
     }
 
     pages.forEach((p) => {
@@ -239,5 +298,5 @@
     return terms;
   }
 
-  window.Parse = { extract, segment, findCrossRefs, findTerms, guessType, shortName, DOC_TYPES, TYPE_SHORT, loadScript };
+  window.Parse = { ocrAvailable, extract, segment, findCrossRefs, findTerms, guessType, shortName, DOC_TYPES, TYPE_SHORT, loadScript };
 })();

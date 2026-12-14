@@ -505,7 +505,7 @@
   }
   function toggle(arr, id, on) { const s = new Set(arr); if (on) s.add(id); else s.delete(id); return Array.from(s); }
   function pickFiles(type) {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.docx,.xlsx,.xls,.xlsm,.csv,.pptx,.txt,.md';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.docx,.xlsx,.xls,.xlsm,.csv,.pptx,.txt,.md,.jpg,.jpeg,.png,.webp';
     inp.onchange = () => A().processFiles(inp.files, { type: type || null, after: (ids) => {
       if (type === 'Submittal') { R.cur.submittalDocIds = ids; const m = sampleMeta(docById(ids[0]) || { name: '' }); R.cur.ref = R.cur.ref || m.ref; R.cur.title = R.cur.title || m.title; }
       else ids.forEach((id) => { const dd = docById(id); if (dd && dd.type !== 'Submittal') R.cur.checkDocIds.push(id); else if (dd) R.cur.submittalDocIds.push(id); });

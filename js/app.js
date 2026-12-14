@@ -1,6 +1,6 @@
 /* SubmittalIQ — Contract Navigator app (Option H). */
 (function () {
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -224,7 +224,7 @@
         inner = '<ul data-lazy="' + d.id + '"></ul>';
       }
       const open = f || (S.current && S.byId[S.current] && S.byId[S.current].docId === d.id);
-      h += '<details class="docnode" data-doc="' + d.id + '"' + (open ? ' open' : '') + '><summary class="doc-head"><span class="caret">▸</span><span class="tag">' + esc(d.short) + '</span><span class="dname" title="' + esc(d.name) + '">' + esc(d.name) + '</span><button class="more" data-docmenu="' + d.id + '" aria-label="Document options">⋯</button></summary>' + inner + '</details>';
+      h += '<details class="docnode" data-doc="' + d.id + '"' + (open ? ' open' : '') + '><summary class="doc-head"><span class="caret">▸</span><span class="tag">' + esc(d.short) + '</span><span class="dname" title="' + esc(d.name) + '">' + esc(d.name) + '</span>' + (docText(d) < 40 * Math.max(1, d.pageCount || 1) ? '<span class="tag warn-tag" title="Almost no readable text — probably a scan. Delete and add again to read it with OCR.">no text</span>' : (d.ocrPages ? '<span class="tag" title="Text read by OCR">OCR</span>' : '')) + '<button class="more" data-docmenu="' + d.id + '" aria-label="Document options">⋯</button></summary>' + inner + '</details>';
     });
     el.innerHTML = h || '<div class="muted small" style="padding:8px">No clauses match “' + esc(f) + '”.</div>';
     $$('details.docnode[open] ul[data-lazy]', el).forEach(fillLazy);
@@ -380,16 +380,51 @@
   }
 
   /* ---------------- asking ---------------- */
+  /* Which documents does the question name? e.g. "COR 1", "PC", or words from the file name. */
+  function mentionedDocs(q) {
+    const ql = ' ' + q.toLowerCase().replace(/[_\-–]+/g, ' ') + ' ';
+    return S.docs.filter((d) => {
+      if (!inScopeDoc(d)) return false;
+      const sh = (d.short || '').toLowerCase().trim();
+      if (sh) {
+        const pat = sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s\\-_]*');
+        if (new RegExp('(^|[^a-z0-9])' + pat + '(?![a-z0-9])', 'i').test(ql)) return true;
+      }
+      const base = d.name.replace(/\.[a-z0-9]+$/i, '').toLowerCase().replace(/[_\-–]+/g, ' ').trim();
+      return base.length >= 6 && ql.includes(base);
+    });
+  }
+  function inScopeDoc(d) { return !(S.project.scopeExcluded || []).includes(d.id); }
+  function docText(d) { return (d.clauses || []).reduce((n, c) => n + (c.text || '').length, 0); }
+
+  const FULL_LIMIT = 45000;   // small projects: send everything
+  const BUDGET = 32000;       // larger projects: about this many characters of excerpts
   function retrieve(q) {
-    const lim = S.settings.maxExcerpts || 12;
-    const res = S.index.search(q, { limit: lim, filter: inScope });
-    // Pull in amending / amended clauses with the same number so precedence can be applied.
-    const ids = new Set(res.map((r) => r.clause.id)); const extra = [];
+    const scoped = S.clauses.filter((c) => inScope(c) && ((c.text || '') + (c.title || '')).trim().length > 0);
+    const total = scoped.reduce((n, c) => n + c.text.length, 0);
+    if (total && total <= FULL_LIMIT) {
+      // Few documents (e.g. two letters): give the AI all of them, in document order.
+      const ranked = new Map(S.index.search(q, { limit: 400, filter: inScope }).map((r) => [r.clause.id, r.score]));
+      return scoped.map((c) => ({ clause: c, score: ranked.get(c.id) || 0.01 }));
+    }
+    const out = []; const ids = new Set(); let used = 0;
+    const add = (c, score) => { if (ids.has(c.id) || !((c.text || '') + (c.title || '')).trim()) return; ids.add(c.id); out.push({ clause: c, score }); used += c.text.length; };
+    // 1. Documents named in the question are included in full (up to ~14,000 characters each).
+    mentionedDocs(q).forEach((d) => {
+      let n = 0;
+      (d.clauses || []).forEach((c) => { if (n < 14000) { add(c, 50); n += (c.text || '').length; } });
+    });
+    // 2. Best-matching clauses from everything in scope.
+    const lim = Math.max(S.settings.maxExcerpts || 12, 6);
+    const res = S.index.search(q, { limit: lim * 3, filter: inScope });
+    let k = 0;
+    res.forEach((r) => { if (k < lim && used < BUDGET) { if (!ids.has(r.clause.id)) k++; add(r.clause, r.score); } });
+    // 3. Amending / amended clauses with the same number, so precedence can be applied.
     res.slice(0, 6).forEach((r) => {
       const c = r.clause; if (/§|^p\./.test(c.ref)) return;
-      S.clauses.forEach((x) => { if (!ids.has(x.id) && inScope(x) && num(x) === num(c) && !/§/.test(x.ref) && x.text.length > 20) { ids.add(x.id); extra.push({ clause: x, score: r.score * 0.9 }); } });
+      S.clauses.forEach((x) => { if (used < BUDGET + 6000 && inScope(x) && num(x) === num(c) && !/§/.test(x.ref) && x.text.length > 20) add(x, r.score * 0.9); });
     });
-    return res.concat(extra.slice(0, 4));
+    return out;
   }
 
   function optsNow() {
@@ -413,7 +448,7 @@
       $('#viewAnswer').innerHTML = '<div class="card"><b>No matching clauses found</b><div class="muted">Try other words (e.g. "approval" instead of "consent"), a clause number, or widen the scope.</div></div>';
       return;
     }
-    const excerpts = results.map((r) => { const d = docOf(r.clause); return { clause: r.clause, docShort: d.short, docType: d.type, score: r.score }; });
+    const excerpts = results.map((r) => { const d = docOf(r.clause); return { clause: r.clause, docShort: d.short, docType: d.type, docName: d.name, score: r.score }; });
     if (model === 'search') return showSearch(q, excerpts);
     const prompt = AI.buildPrompt(q, excerpts, optsNow());
     if (model.startsWith('manual:')) return openPaste(q, excerpts, prompt, model.slice(7));
@@ -578,13 +613,16 @@
     for (const f of files) {
       t.firstChild.textContent = 'Reading ' + f.name + '…';
       try {
-        const res = await Parse.extract(f, (p) => { t.firstChild.textContent = 'Reading ' + f.name + ' — ' + Math.round(p * 100) + '%'; });
+        const res = await Parse.extract(f, (p) => { t.firstChild.textContent = 'Reading ' + f.name + ' — ' + Math.round(p * 100) + '%'; }, (msg) => { t.firstChild.textContent = f.name + ': ' + msg; });
         const type = (S.importOpts && S.importOpts.type) || Parse.guessType(f.name);
         const doc = { id: DB.uid('doc'), projectId: S.project.id, name: f.name, type, short: Parse.shortName(type, f.name), fileType: res.fileType, pageCount: res.pages.length, added: Date.now() };
         doc.clauses = Parse.segment(res.pages, doc);
         doc.terms = Parse.findTerms(doc.clauses);
-        const chars = res.pages.reduce((n, p) => n + p.text.length, 0);
-        doc._warn = chars < 50 * Math.max(1, res.pages.length) && res.fileType === 'pdf' ? 'Little or no text found — this looks like a scanned PDF. Run OCR on it first (e.g. in your PDF tool) for full search.' : '';
+        const chars = res.pages.reduce((n, p) => n + p.text.replace(/\s/g, '').length, 0);
+        const ocrPages = res.pages.filter((p) => p.ocr).length;
+        doc.ocrPages = ocrPages;
+        doc._note = ocrPages ? 'Scanned: text read by OCR on ' + ocrPages + ' page' + (ocrPages > 1 ? 's' : '') + ' — spot-check names and numbers.' : '';
+        doc._warn = chars < 40 * Math.max(1, res.pages.length) ? (Parse.ocrAvailable() ? 'Very little text could be read. The scan may be too faint or handwritten.' : 'No text found — this looks like a scanned document. Open SubmittalIQ from its web address (or installed app) to read scans automatically, or turn on text recognition in Settings.') : '';
         S.pendingImport.push(doc);
       } catch (e) {
         toast(f.name + ': ' + e.message, { error: true, ms: 7000 });
@@ -598,7 +636,7 @@
     $('#impTitle').textContent = editDoc ? 'Edit document' : 'Check imported documents';
     $('#impSave').textContent = editDoc ? 'Save' : 'Add to project';
     $('#impSave').dataset.edit = editDoc ? editDoc.id : '';
-    $('#impBody').innerHTML = list.map((d, i) => '<div class="imp-row" data-i="' + i + '"><div><div class="fname" title="' + esc(d.name) + '">' + esc(d.name) + '</div><div class="small muted">' + (d.pageCount || 0) + ' pages · ' + (d.clauses || []).length + ' clauses found</div>' + (d._warn ? '<div class="small" style="color:var(--warn)">' + esc(d._warn) + '</div>' : '') + '</div>' +
+    $('#impBody').innerHTML = list.map((d, i) => '<div class="imp-row" data-i="' + i + '"><div><div class="fname" title="' + esc(d.name) + '">' + esc(d.name) + '</div><div class="small muted">' + (d.pageCount || 0) + ' pages · ' + (d.clauses || []).length + ' clauses found</div>' + (d._note ? '<div class="small" style="color:var(--ok)">' + esc(d._note) + '</div>' : '') + (d._warn ? '<div class="small" style="color:var(--warn)">' + esc(d._warn) + '</div>' : '') + ((!d._warn && !d._note && editDoc && docText(d) < 40 * Math.max(1, d.pageCount || 1)) ? '<div class="small" style="color:var(--warn)">This document has almost no readable text (probably a scan added before v1.2). Delete it and add the file again to read it with OCR.</div>' : '') + '</div>' +
       '<label class="field"><span class="small muted">Type</span><select class="input" data-f="type">' + Parse.DOC_TYPES.map((t) => '<option' + (t === d.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
       '<label class="field"><span class="small muted">Short name</span><input class="input" data-f="short" value="' + esc(d.short) + '"></label>' +
       (editDoc ? '<button class="btn danger" data-deldoc="' + d.id + '">Delete</button>' : '<button class="btn icon" data-skip="' + i + '" aria-label="Skip this file">✕</button>') + '</div>').join('');
@@ -615,7 +653,7 @@
     } else {
       for (const r of rows) {
         const d = S.pendingImport[parseInt(r.dataset.i, 10)]; if (!d) continue;
-        d.type = $('[data-f="type"]', r).value; d.short = $('[data-f="short"]', r).value.trim() || d.short; delete d._warn;
+        d.type = $('[data-f="type"]', r).value; d.short = $('[data-f="short"]', r).value.trim() || d.short; delete d._warn; delete d._note;
         await DB.put('docs', d);
       }
       toast(rows.length + ' document' + (rows.length > 1 ? 's' : '') + ' added to ' + S.project.name + '.');
@@ -646,6 +684,7 @@
       h += '<label>Model<input class="input" data-f="model" value="' + esc(p.model) + '" list="ml-' + k + '"><datalist id="ml-' + k + '"></datalist></label>';
       h += '<div class="full actions">' + (k === 'custom' ? '<label class="small" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-f="enabled"' + (p.enabled ? ' checked' : '') + '> Use this server</label>' : '') + '<button class="btn" data-models="' + k + '">Load model list</button><button class="btn" data-test="' + k + '">Test</button><label class="small" style="flex-direction:row;align-items:center;gap:6px;margin-left:auto"><input type="checkbox" data-cmp="' + k + '"' + ((s.compareModels || []).includes(k) ? ' checked' : '') + '> Include in Compare</label></div><div class="full small muted" data-out="' + k + '"></div></div>';
     });
+    h += '<label class="field"><span class="small muted">Scanned PDFs and photos — text recognition (OCR, runs on this device)</span><select class="input" id="setOcr">' + [['eng+ara', 'English + Arabic'], ['eng', 'English only'], ['off', 'Off']].map(([v, l]) => '<option value="' + v + '"' + ((s.ocr || 'eng+ara') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
     h += '<label class="field"><span class="small muted">Clause extracts sent to the AI per question (more = fuller answers, but larger requests)</span><select class="input" id="setMax">' + [6, 8, 12, 16, 20, 30].map((n) => '<option' + (n === s.maxExcerpts ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>';
     h += '<div class="label">Your data</div><div class="actions"><button class="btn" data-ws="export">Export backup</button><button class="btn" data-ws="import">Import backup</button><button class="btn danger" id="wipeAll">Delete all data on this device</button></div>';
     h += '<div class="small muted">SubmittalIQ v' + APP_VERSION + '</div>';
@@ -655,6 +694,7 @@
     const s = S.settings;
     s.workspaceName = $('#setWs').value.trim() || 'My Workspace';
     s.maxExcerpts = parseInt($('#setMax').value, 10);
+    s.ocr = $('#setOcr').value;
     s.reviewer = $('#setReviewer').value.trim();
     $$('#setBody [data-code]').forEach((i) => { s.codes[i.dataset.code] = i.value.trim() || s.codes[i.dataset.code]; });
     $$('#setBody .prov').forEach((box) => {
