@@ -342,3 +342,5 @@ body[data-mode="review"] .rv { display: flex; min-height: calc(100vh - 64px); }
   .rv-table td.keep { grid-column: 3; }
   .sheet-t td:nth-child(6) { display: none; }
 }
+
+.warn-tag { background: rgba(252, 211, 77, .15) !important; color: var(--warn) !important; }
