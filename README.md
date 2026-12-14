@@ -1,8 +1,14 @@
-# SubmittalIQ v1.1 — Contract Navigator + Submittal Review
+# SubmittalIQ v1.2 — Contract Navigator + Submittal Review
 
 Ask your contract documents a question and get the exact clause, page and wording to support your submittal review responses. Works in a web browser, as an installed Windows desktop app, and on your phone. No admin rights are needed.
 
-## New in v1.1: Review a submittal
+## New in v1.2
+- **Scanned PDFs and photos are read automatically.** Text recognition (OCR) runs on your device for English and Arabic. Pages with no text layer, and JPG/PNG photos of letters, become searchable. Change the language or turn it off in ⚙ Settings. OCR works in the web/installed app, not in the double-clicked copy.
+- **Ask about named documents.** If your question names a document by its short name (e.g. "COR 1", "COR 2"), that whole document is sent to the AI. Small projects, like a couple of letters, are sent in full. Each excerpt is labelled with its short name and file name, so comparisons such as "does COR 1 answer COR 2?" work.
+- **Numbered paragraphs in letters** ("1. We attach…") are now kept as text and no longer mistaken for headings.
+- Documents with almost no readable text show a **no text** tag in the contract structure. Delete them and add them again to read them with OCR.
+
+## Added in v1.1: Review a submittal
 Switch to **Review a submittal** at the top of the app for a 4-step guided review:
 1. **Upload documents.** Add the submittal and tick the contract documents to check it against.
 2. **Review setup.** Choose submittal type, discipline, tone, the AI that reviews, and optionally a second AI to cross-check.
@@ -17,7 +23,7 @@ Without an AI, the **Keyword check** works offline and flags requirement wording
 |---|---|
 | `index.html` | The app. Double-click it to run on this PC straight away (offline). |
 | `css/`, `js/` | App design and logic (`js/review.js` is the submittal review) |
-| `lib/` | Built-in readers for PDF, Word, Excel and PowerPoint, plus the export tools |
+| `lib/` | Built-in readers for PDF, Word, Excel and PowerPoint, the export tools, and `lib/ocr` (text recognition for scans) |
 | `icons/`, `manifest.webmanifest`, `sw.js` | Lets the app install on PC and phone and work offline |
 
 ## Option 1: Try it now on this PC
